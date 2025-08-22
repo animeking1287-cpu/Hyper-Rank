@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="apple-touch-icon" href="icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#0b0f14" />
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#0b0f14" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>HypeRank — Nightlife Heat Meter (Demo)</title>
+<style>
+:root{--bg:#0b0f14;--card:#121821;--text:#e8eef7;--muted:#9db0c6;--accent:#4fa3ff;--accent2:#9bffb0;--border:#1e2632}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Helvetica Neue,Arial,sans-serif}
+.container{max-width:980px;margin:0 auto;padding:20px}
+h1{margin:0 0 6px}.subtitle{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select,input,button{font:inherit}
+select,input{background:#0f141b;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:10px 12px;outline:none}
+select:focus,input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,163,255,0.15)}
+button{background:var(--accent);color:#00111e;border:none;padding:10px 14px;border-radius:12px;cursor:pointer;box-shadow:0 6px 14px rgba(79,163,255,.3)}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--border);box-shadow:none}
+.list{display:grid;gap:10px}
+.item{display:grid;gap:6px;border:1px solid var(--border);border-radius:12px;padding:12px;background:#0f141b}
+.item-head{display:flex;justify-content:space-between;gap:12px}
+.rank{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;background:#15202b;color:#b6c4d6;font-size:.9rem}
+.meta{color:#9db0c6;font-size:.9rem}
+.meter{height:10px;background:#0f1821;border-radius:999px;overflow:hidden}
+.meter>div{height:100%;background:linear-gradient(90deg,#48d6ff,#46a6ff,#39ff9f);width:0%}
+.small{font-size:.85rem;color:#9db0c6}
+.badge{margin-left:6px;font-size:.75rem;padding:3px 8px;border-radius:999px;background:rgba(52,211,153,.15);color:#9bffb0;border:1px solid rgba(52,211,153,.35)}
+.grid{display:grid;gap:10px}
+@media(min-width:720px){.grid{grid-template-columns:repeat(5,1fr)}}
+footer{color:var(--muted);text-align:center;margin-top:16px;font-size:.9rem}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>HypeRank</h1>
+    <p class="subtitle">Find tonight's most hyped club — fast, community powered.</p>
+  </header>
+
+  <section class="card">
+    <div class="row">
+      <div>
+        <label class="small">City</label><br/>
+        <select id="city"><option>Chicago, IL</option></select>
+      </div>
+      <div>
+        <label class="small">Filter</label><br/>
+        <select id="filter">
+          <option value="open">Show tonight only</option>
+          <option value="all">Show all</option>
+        </select>
+      </div>
+      <button id="reset" class="ghost">Reset demo data</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 10px">Leaderboard</h2>
+    <div id="list" class="list"></div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 10px">Drop a live report</h2>
+    <form id="reportForm" class="grid">
+      <select id="club"></select>
+      <select id="line">
+        <option value="0">Line: none</option>
+        <option value="1">Line: short</option>
+        <option value="2">Line: medium</option>
+        <option value="3">Line: long</option>
+      </select>
+      <select id="vibe">
+        <option value="1">Vibe: 1/5</option><option value="2">Vibe: 2/5</option>
+        <option value="3">Vibe: 3/5</option><option value="4">Vibe: 4/5</option>
+        <option value="5">Vibe: 5/5</option>
+      </select>
+      <select id="crowd">
+        <option value="0">Crowd: empty</option>
+        <option value="1">Crowd: light</option>
+        <option value="2">Crowd: steady</option>
+        <option value="3">Crowd: packed</option>
+      </select>
+      <button>Submit report</button>
+    </form>
+    <p class="small">Reports are weighted by freshness. Your updates help everyone find the heat.</p>
+  </section>
+
+  <section class="card">
+    <h3 style="margin:0 0 8px">How scoring works</h3>
+    <ul class="small">
+      <li><b>Base popularity</b> (35%) — long-term traffic/ratings.</li>
+      <li><b>Tonight event</b> (15%) — special event boost.</li>
+      <li><b>Live reports</b> (50%) — vibe, crowd, line; freshest count more.</li>
+    </ul>
+  </section>
+
+  <footer>Demo only • Data saved locally in your browser</footer>
+</div>
+
+<script>
+const STORAGE_KEY = "hyperank_reports_demo_v1";
+const clubs = [
+  {id:"club_aurora", name:"Club Aurora", city:"Chicago, IL", category:"Nightclub", basePopularity:0.78, hasTonightEvent:true, doorsOpen:"10:00 PM"},
+  {id:"neon_temple", name:"Neon Temple", city:"Chicago, IL", category:"Lounge", basePopularity:0.62, hasTonightEvent:false, doorsOpen:"9:30 PM"},
+  {id:"bass_foundry", name:"Bass Foundry", city:"Chicago, IL", category:"EDM Club", basePopularity:0.71, hasTonightEvent:true, doorsOpen:"11:00 PM"},
+  {id:"velvet_room", name:"Velvet Room", city:"Chicago, IL", category:"R&B / Hip-Hop", basePopularity:0.55, hasTonightEvent:false, doorsOpen:"10:00 PM"}
+];
+
+const $ = s => document.querySelector(s);
+const listEl = $("#list");
+const cityEl = $("#city");
+const filterEl = $("#filter");
+const clubEl = $("#club");
+const formEl = $("#reportForm");
+const resetBtn = $("#reset");
+
+function loadReports(){ try{ return JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]"); }catch{ return []; } }
+function saveReports(reps){ localStorage.setItem(STORAGE_KEY, JSON.stringify(reps)); }
+function minutesSince(ts){ return (Date.now()-ts)/60000; }
+function recencyWeight(ts){ const m = minutesSince(ts); if(m<=30) return 1; const decay = Math.exp(-(m-30)/90); return Math.max(0.1, decay); }
+function reportToScores(r){ const lineScore=[1,0.7,0.4,0.2][r.line]; const vibeScore=(r.vibe-1)/4; const crowdScore=[0,0.5,0.8,1][r.crowd]; return {lineScore,vibeScore,crowdScore}; }
+const WEIGHTS = {base:0.35, event:0.15, live:0.50};
+
+function computeHype(clubId, basePopularity, hasTonightEvent, reports){
+  const relevant = reports.filter(r => r.clubId===clubId);
+  let live=0, totalW=0;
+  for(const r of relevant){
+    const w = recencyWeight(r.ts);
+    const s = reportToScores(r);
+    const perReport = s.vibeScore*0.45 + s.crowdScore*0.4 + s.lineScore*0.15;
+    live += perReport*w; totalW += w;
+  }
+  const liveAvg = totalW>0 ? live/totalW : 0.5;
+  const hyp = WEIGHTS.base*basePopularity + WEIGHTS.event*(hasTonightEvent?1:0) + WEIGHTS.live*liveAvg;
+  return Math.max(0, Math.min(1, hyp));
+}
+function timeAgo(ts){ const mins=Math.max(1,Math.floor((Date.now()-ts)/60000)); return mins<60?mins+"m ago":Math.floor(mins/60)+"h ago"; }
+
+let reports = loadReports();
+function render(){
+  clubEl.innerHTML = clubs.filter(c=>c.city===cityEl.value).map(c=>`<option value="${c.id}">${c.name}</option>`).join("");
+  const items = clubs.filter(c=>c.city===cityEl.value).map(c=>{
+    const hype = computeHype(c.id,c.basePopularity,c.hasTonightEvent,reports);
+    const latest = reports.filter(r=>r.clubId===c.id).sort((a,b)=>b.ts-a.ts)[0];
+    return {club:c, hype, latest};
+  }).sort((a,b)=>b.hype-a.hype);
+  listEl.innerHTML = items.map((it,idx)=>{
+    const pct=Math.round(it.hype*100);
+    const latest = it.latest ? `${timeAgo(it.latest.ts)} • Line ${['none','short','medium','long'][it.latest.line]} • Vibe ${it.latest.vibe}/5 • Crowd ${['empty','light','steady','packed'][it.latest.crowd]}` : 'No live reports yet — be the first!';
+    return `<div class="item">
+      <div class="item-head">
+        <div>
+          <div class="row" style="gap:8px">
+            <span class="rank">${idx+1}</span><strong>${it.club.name}</strong>${it.club.hasTonightEvent?'<span class="badge">Event tonight</span>':''}
+          </div>
+          <div class="meta">${it.club.category} • ${it.club.city} • Doors ${it.club.doorsOpen}</div>
+        </div>
+        <div style="min-width:220px">
+          <div class="row" style="justify-content:space-between;color:#9db0c6;font-size:.8rem"><span>Hype</span><span>${pct}</span></div>
+          <div class="meter"><div style="width:${pct}%"></div></div>
+        </div>
+      </div>
+      <div class="small">${latest}</div>
+    </div>`;
+  }).join("");
+}
+formEl.addEventListener('submit', e=>{
+  e.preventDefault();
+  const r = {
+    clubId: clubEl.value,
+    ts: Date.now(),
+    line: Number(document.getElementById('line').value),
+    vibe: Number(document.getElementById('vibe').value),
+    crowd: Number(document.getElementById('crowd').value)
+  };
+  reports = [r, ...reports]; saveReports(reports); render(); formEl.reset();
+});
+cityEl.addEventListener('change', render);
+filterEl.addEventListener('change', render);
+resetBtn.addEventListener('click', ()=>{ if(confirm('Clear all demo reports saved in your browser?')){ reports=[]; saveReports(reports); render(); }});
+render();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js");
+  });
+}
+</script>
+</body>
+</html>
